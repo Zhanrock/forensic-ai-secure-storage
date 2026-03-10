@@ -1,0 +1,94 @@
+# ============================================================
+# Forensic Secure Storage Engine — Configuration
+# ============================================================
+
+app:
+  name: "forensic-secure-storage"
+  version: "1.0.0"
+  environment: "development"   # development | staging | production
+
+# ─────────────────────────────────────────────────────────
+# PostgreSQL — Structured Audit Log & Chain of Custody
+# Role: Immutable, ACID-compliant audit trail.
+#       Every read/write/verify operation logged here.
+#       Legal chain-of-custody queries run here.
+# ─────────────────────────────────────────────────────────
+postgresql:
+  host: "${POSTGRES_HOST}"
+  port: 5432
+  database: "${POSTGRES_DB}"
+  username: "${POSTGRES_USER}"
+  password: "${POSTGRES_PASSWORD}"
+  schema: "forensic"
+  pool_min: 2
+  pool_max: 10
+  connect_timeout: 10
+  # SSL: required in production
+  ssl_mode: "prefer"
+
+# ─────────────────────────────────────────────────────────
+# MongoDB — Forensic Evidence Documents
+# Role: Flexible schema storage for encrypted forensic
+#       metadata, video hashes, detection results.
+#       Fast document retrieval by case_id / incident_id.
+# ─────────────────────────────────────────────────────────
+mongodb:
+  uri: "${MONGO_URI}"
+  database: "${MONGO_DB}"
+  collections:
+    evidence: "evidence_records"
+    metadata: "forensic_metadata"
+    video_hashes: "video_hashes"
+  # Connection pool
+  max_pool_size: 10
+  min_pool_size: 2
+  server_selection_timeout_ms: 5000
+
+# ─────────────────────────────────────────────────────────
+# Cryptography Settings
+# ─────────────────────────────────────────────────────────
+crypto:
+  # Argon2id — key derivation from master password
+  argon2:
+    time_cost: 3         # Iterations
+    memory_cost: 65536   # 64MB memory
+    parallelism: 4       # Parallel lanes
+    hash_len: 32         # 256-bit derived key
+    salt_len: 32         # 256-bit random salt
+
+  # AES-256-GCM — authenticated encryption
+  aes_gcm:
+    key_len: 32          # 256-bit key
+    nonce_len: 12        # 96-bit nonce (GCM standard)
+    tag_len: 16          # 128-bit auth tag
+
+  # Key rotation
+  key_rotation_days: 90
+
+  # Master key source: "env" | "file" | "hsm"
+  master_key_source: "env"
+  master_key_env_var: "FORENSIC_MASTER_KEY"
+
+# ─────────────────────────────────────────────────────────
+# Forensic Evidence Settings
+# ─────────────────────────────────────────────────────────
+evidence:
+  # Hash algorithm for video content integrity
+  video_hash_algorithm: "sha3_256"
+  # Metadata hash for tamper detection
+  metadata_hash_algorithm: "sha3_256"
+  # Supported evidence categories
+  categories:
+    - "accident"
+    - "near_miss"
+    - "risk_event"
+    - "false_alarm"
+    - "unknown"
+  # Retention policy (days)
+  retention_days: 2555    # 7 years (legal standard)
+
+logging:
+  level: "INFO"
+  file: "logs/storage.log"
+  max_bytes: 10485760
+  backup_count: 10

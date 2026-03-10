@@ -1,0 +1,19 @@
+# Core cryptography
+cryptography>=41.0.0       # AES-256-GCM (REQUIRED for production)
+argon2-cffi>=23.1.0         # Argon2id KDF (REQUIRED for production)
+
+# Databases
+psycopg2-binary>=2.9.9      # PostgreSQL adapter
+pymongo>=4.6.0               # MongoDB driver
+
+# Config
+PyYAML>=6.0.1
+
+# Code quality (dev)
+flake8>=6.1.0
+black>=23.9.1
+isort>=5.12.0
+
+# Security scanning (dev/CI)
+bandit>=1.7.5
+safety>=3.0.0

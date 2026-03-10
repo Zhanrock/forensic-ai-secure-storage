@@ -1,0 +1,90 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "forensic-secure-storage"
+version = "1.0.0"
+description = "Cryptographic secure storage engine for forensic AI evidence"
+requires-python = ">=3.9"
+dependencies = [
+    "cryptography>=41.0.0",
+    "PyYAML>=6.0.1",
+    "argon2-cffi>=23.1.0",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg2-binary>=2.9.9"]
+mongodb  = ["pymongo>=4.6.0"]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "pytest-mock>=3.11.0",
+    "pytest-xdist>=3.3.1",
+    "flake8>=6.1.0",
+    "black>=23.9.1",
+    "isort>=5.12.0",
+    "bandit>=1.7.5",
+    "safety>=3.0.0",
+]
+
+# ─────────────────────────────────────────────────────────
+# pytest — single source of truth (no separate pytest.ini)
+# ─────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+minversion   = "7.4"
+testpaths    = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+addopts = [
+    "-v",
+    "--tb=short",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+]
+
+markers = [
+    "unit: Fast, no external service dependencies",
+    "integration: Requires all components wired together",
+    "crypto: Tests focused on cryptographic correctness",
+    "database: Tests for PostgreSQL / MongoDB / fallback adapters",
+    "slow: Takes more than 5 seconds",
+    "smoke: Minimal pass/fail sanity check",
+    "security: Tests that verify tamper detection or auth failures",
+]
+
+log_cli       = true
+log_cli_level = "WARNING"
+log_cli_format = "%(asctime)s [%(levelname)8s] %(name)s: %(message)s"
+
+# ─────────────────────────────────────────────────────────
+# Coverage
+# ─────────────────────────────────────────────────────────
+[tool.coverage.run]
+source = ["src"]
+omit   = ["tests/*", "*/__init__.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under   = 75
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@abstractmethod",
+]
+
+# ─────────────────────────────────────────────────────────
+# Black / isort
+# ─────────────────────────────────────────────────────────
+[tool.black]
+line-length = 100
+target-version = ["py39", "py310", "py311"]
+
+[tool.isort]
+profile = "black"
+line_length = 100
+known_first_party = ["src"]

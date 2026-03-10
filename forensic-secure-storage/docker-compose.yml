@@ -1,0 +1,103 @@
+version: "3.9"
+
+# ============================================================
+# Forensic Secure Storage Engine — Docker Compose
+# ============================================================
+# Starts: PostgreSQL 16 + MongoDB 7 + optional pgAdmin
+#
+# Quick start:
+#   docker compose up -d
+#   docker compose logs -f
+#
+# Stop:
+#   docker compose down
+#
+# Nuke everything (including volumes):
+#   docker compose down -v
+# ============================================================
+
+services:
+
+  # ─────────────────────────────────────────────────────────
+  # PostgreSQL 16 — Audit Log & Chain of Custody
+  # ─────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: forensic_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     ${POSTGRES_USER:-forensic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forensic_pass}
+      POSTGRES_DB:       ${POSTGRES_DB:-forensic_db}
+      # Enable pgcrypto extension on init
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forensic_user} -d ${POSTGRES_DB:-forensic_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - forensic_net
+
+  # ─────────────────────────────────────────────────────────
+  # MongoDB 7 — Encrypted Evidence Documents
+  # ─────────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:7.0
+    container_name: forensic_mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-forensic_user}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-forensic_pass}
+      MONGO_INITDB_DATABASE:      ${MONGO_DB:-forensic_db}
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./scripts/mongo_init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - forensic_net
+
+  # ─────────────────────────────────────────────────────────
+  # pgAdmin 4 — Optional PostgreSQL GUI
+  # Access: http://localhost:5050
+  # Login: admin@forensic.local / admin
+  # ─────────────────────────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: forensic_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL:    admin@forensic.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_LISTEN_PORT:      5050
+    ports:
+      - "5050:5050"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - forensic_net
+    profiles:
+      - tools  # Only started with: docker compose --profile tools up
+
+networks:
+  forensic_net:
+    driver: bridge
+    name: forensic_network
+
+volumes:
+  postgres_data:
+    name: forensic_postgres_data
+  mongo_data:
+    name: forensic_mongo_data
